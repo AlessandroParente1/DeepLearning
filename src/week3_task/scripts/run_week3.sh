@@ -8,19 +8,6 @@
 #BSUB -o hpc/logs/week3.out
 #BSUB -e hpc/logs/week3.err
 
-# Whole week-3 pipeline on one GPU, from a fresh clone:   bsub < hpc/run_week3.sh
-#
-# 1. train the small transformer (small_b) and the family head on it     (minutes)
-# 2. classifier-guided sampling toward HU, 256 sequences per gamma        (~10-20 min)
-# 3. independent family check (nearest training protein)                  (CPU, few min)
-# 4. train the conditional model (label dropout) and sample with classifier-free guidance, 256 per w   (week 4)
-# 5. fold both controls and both guided sets with ESMFold                (the slow part)
-#
-# Needs `bash hpc/setup_env.sh` to have been run once (environment + ESMFold weights).
-# Checkpoints are not in git, so they are rebuilt here. Seeds are fixed, but GPU kernels are not bit-exact, so
-# numbers can differ slightly from a laptop run.
-# Each step is skipped if its output already exists, so the job can be resubmitted after a timeout.
-
 source hpc/env.sh
 set -eu
 
