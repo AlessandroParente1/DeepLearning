@@ -121,11 +121,7 @@ def evaluate(model: nn.Module, data_loader: DataLoader):
     average_eval_token_loss = total_eval_loss_sum / total_eval_token_count
     return average_eval_token_loss
 
-
-if __name__ == "__main__":
-    main()
-
-    #Plotting loss curves
+#Plotting loss curves
 import matplotlib.pyplot as plt
 
 Learning_rate = LEARNING_RATE
@@ -150,6 +146,11 @@ save_folder = "../results/figures_for_report"
 plt.savefig(os.path.join(save_folder, "medium_transfomer_training.png"), dpi=300, bbox_inches="tight")
 
 plt.show()
+
+
+if __name__ == "__main__":
+    main()
+
 
 """
 transformer 512
