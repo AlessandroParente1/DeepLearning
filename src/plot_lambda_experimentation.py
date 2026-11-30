@@ -15,4 +15,14 @@ mean_plddts = [
     91.85792823135853,
     85.73902705707381,
 ]
+
 lambdas = [0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7, 10,]
+
+
+
+plt.plot(mean_plddts, lambdas, marker="o")                 # line with a dot at each point
+plt.xlabel("Mean pLDDT")
+plt.ylabel("Lambda")
+plt.title("Mean pLDDT over Guidance Strength")
+plt.grid(True)
+plt.show()      
