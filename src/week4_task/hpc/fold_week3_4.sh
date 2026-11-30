@@ -9,18 +9,12 @@
 #BSUB -e hpc/logs/fold_w34.err
 
 # Fold the guided samples and the controls with ESMFold (no training, the samples were made on the laptop):
-#     bsub < hpc/fold_week3_4.sh                 # 64 sequences per setting: fast first pass
-#     FOLD_SIZE=256 bsub < hpc/fold_week3_4.sh   # all 256 per setting: about 4x longer
-#
-# Needs `bash hpc/setup_env.sh` once (environment + ESMFold weights), and these files in results/sequences/:
-#     control_real.csv control_shuffled.csv guided_small_b_HU_n256.csv cfg_small_b_HU_n256.csv
-# Each set is skipped if it already has a pLDDT summary, so the job can be resubmitted after a timeout.
-# At the end the small result files are packed into fold_results_<FOLD_SIZE>.tar.gz (no .pdb files) to copy back.
+#     FOLD_SIZE=256 bsub < hpc/fold_week3_4.sh   # all 256 per setting: 
 
 source hpc/env.sh
 set -eu
 
-FOLD_SIZE="${FOLD_SIZE:-64}"
+FOLD_SIZE="${FOLD_SIZE:-256}"
 SEQ=results/sequences
 SETS="control_real control_shuffled guided_small_b_HU_n256 cfg_small_b_HU_n256"
 
