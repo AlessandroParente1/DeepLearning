@@ -1,6 +1,8 @@
 import copy
 import time
 from typing import cast
+import matplotlib.pyplot as plt
+import os
 
 import torch
 import torch.nn.functional as F
@@ -66,7 +68,34 @@ def main():
     model.load_state_dict(best_model_state_dict)
     test_loss = evaluate(model, test_loader)
     print(f"test loss: {test_loss:.4f}")
-    torch.save(model.state_dict(), f"medium_transformer_weights_for_classifier_{time.time()}.pt")
+    torch.save(model.state_dict(), f"medium_transformer_weights_for_classifier.pt")
+
+    #Plotting loss curves
+    
+
+    Learning_rate = LEARNING_RATE
+    optimizer = "AdamW"
+    batch_size = 32
+
+    plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
+    plt.plot(results["Epoch_number"], results["validation_loss"], label="Validation Loss")
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+
+    # hyperparameters as a separate legend entry
+    plt.plot([], [], " ", label=f"Optimizer: {optimizer}")
+    plt.plot([], [], " ", label=f"Learning rate: {Learning_rate}")
+    plt.plot([], [], " ", label=f"Batch size: {batch_size}")
+    plt.plot([], [], " ", label=f"Test Loss: {test_loss:.4f}")
+
+    plt.title("Training and Validation Loss Curves for Transformer Model")
+    plt.legend()
+
+    # Save the figure to a specific folder
+    save_folder = "results/figures_for_report"
+    plt.savefig(os.path.join(save_folder, "medium_transfomer_training.png"), dpi=300, bbox_inches="tight")
+
+    plt.show()
     
 
 # https://docs.pytorch.org/tutorials/beginner/introyt/trainingyt.html
@@ -121,7 +150,11 @@ def evaluate(model: nn.Module, data_loader: DataLoader):
     average_eval_token_loss = total_eval_loss_sum / total_eval_token_count
     return average_eval_token_loss
 
-#Plotting loss curves
+
+if __name__ == "__main__":
+    main()
+
+    #Plotting loss curves
 import matplotlib.pyplot as plt
 
 Learning_rate = LEARNING_RATE
@@ -146,11 +179,6 @@ save_folder = "../results/figures_for_report"
 plt.savefig(os.path.join(save_folder, "medium_transfomer_training.png"), dpi=300, bbox_inches="tight")
 
 plt.show()
-
-
-if __name__ == "__main__":
-    main()
-
 
 """
 transformer 512

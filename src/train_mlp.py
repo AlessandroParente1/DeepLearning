@@ -7,6 +7,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 from torch.optim import Optimizer
+import matplotlib.pyplot as plt
 
 from protgen.data.make_data import IGNORE_INDEX, VOCABULARY, VOCABULARY_SIZE, ProteinDataset
 from protgen.models.mlp import CONTEXT_SIZE, MultiLayerPerceptron
@@ -63,6 +64,33 @@ def main():
     test_loss = evaluate(model, test_loader)
     print(f"test loss: {test_loss:.4f}")
     torch.save(model.state_dict(), f"mlp{time.time()}.pt")
+
+
+    #Plotting loss curves
+
+    Learning_rate = 0.001
+    optimizer = "SGD with momentum"
+    batch_size = 32
+
+    plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
+    plt.plot(results["Epoch_number"], results["validation_loss"], label="Validation Loss")
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+
+    # hyperparameters as a separate legend entry
+    plt.plot([], [], " ", label=f"Optimizer: {optimizer}")
+    plt.plot([], [], " ", label=f"Learning rate: {Learning_rate}")
+    plt.plot([], [], " ", label=f"Batch size: {batch_size}")
+    plt.plot([], [], " ", label=f"Test Loss: {test_loss:.4f}")
+
+    plt.title("Training and Validation Loss Curves for MLP")
+    plt.legend()
+
+    # Save the figure to a specific folder
+    save_folder = "results/figures_for_report"
+    plt.savefig(os.path.join(save_folder, "mlp_training.png"), dpi=300, bbox_inches="tight")
+
+    plt.show()
     
 
 
@@ -129,31 +157,8 @@ def evaluate(model: nn.Module, data_loader: DataLoader):
     return average_eval_token_loss
 
 
+
+
 if __name__ == "__main__":
     main()
 
-#Plotting loss curves
-import matplotlib.pyplot as plt
-
-Learning_rate = 0.001
-optimizer = "SGD with momentum"
-batch_size = 32
-
-plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
-plt.plot(results["Epoch_number"], results["validation_loss"], label="Validation Loss")
-plt.xlabel("Epoch")
-plt.ylabel("Loss")
-
-# hyperparameters as a separate legend entry
-plt.plot([], [], " ", label=f"Optimizer: {optimizer}")
-plt.plot([], [], " ", label=f"Learning rate: {Learning_rate}")
-plt.plot([], [], " ", label=f"Batch size: {batch_size}")
-
-plt.title("Training and Validation Loss Curves for MLP")
-plt.legend()
-
-# Save the figure to a specific folder
-save_folder = "../results/figures_for_report"
-plt.savefig(os.path.join(save_folder, "mlp_training.png"), dpi=300, bbox_inches="tight")
-
-plt.show()
