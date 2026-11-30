@@ -18,9 +18,10 @@ mean_plddts = [
 
 lambdas = [0, 0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 5, 7, 10,]
 
+# numbers from the eval summaries after --fold
 
 
-plt.plot(mean_plddts, lambdas, marker="o")                 # line with a dot at each point
+plt.plot(mean_plddts, lambdas, marker="o")
 plt.xlabel("Mean pLDDT")
 plt.ylabel("Lambda")
 plt.title("Mean pLDDT over Guidance Strength")
