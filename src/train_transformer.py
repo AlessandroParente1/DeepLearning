@@ -154,31 +154,6 @@ def evaluate(model: nn.Module, data_loader: DataLoader):
 if __name__ == "__main__":
     main()
 
-    #Plotting loss curves
-import matplotlib.pyplot as plt
-
-Learning_rate = LEARNING_RATE
-optimizer = "AdamW"
-batch_size = 32
-
-plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
-plt.plot(results["Epoch_number"], results["validation_loss"], label="Validation Loss")
-plt.xlabel("Epoch")
-plt.ylabel("Loss")
-
-# hyperparameters as a separate legend entry
-plt.plot([], [], " ", label=f"Optimizer: {optimizer}")
-plt.plot([], [], " ", label=f"Learning rate: {Learning_rate}")
-plt.plot([], [], " ", label=f"Batch size: {batch_size}")
-
-plt.title("Training and Validation Loss Curves for Transformer Model")
-plt.legend()
-
-# Save the figure to a specific folder
-save_folder = "../results/figures_for_report"
-plt.savefig(os.path.join(save_folder, "medium_transfomer_training.png"), dpi=300, bbox_inches="tight")
-
-plt.show()
 
 """
 transformer 512
