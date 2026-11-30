@@ -1,5 +1,6 @@
 import copy
 import time
+import os
 
 import torch
 from torch import nn
@@ -281,8 +282,12 @@ plt.plot([], [], " ", label=f"Batch size: {batch_size}")
 
 plt.title("Training and Validation Loss Curves for Clasifier Model")
 plt.legend()
-plt.show()
 
+# Save the figure to a specific folder
+save_folder = "../results/figures_for_report"
+plt.savefig(os.path.join(save_folder, "classifier_training.png"), dpi=300, bbox_inches="tight")
+
+plt.show()
 
 """
 from transformer 512
