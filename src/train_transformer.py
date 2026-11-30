@@ -144,6 +144,11 @@ plt.plot([], [], " ", label=f"Batch size: {batch_size}")
 
 plt.title("Training and Validation Loss Curves for Transformer Model")
 plt.legend()
+
+# Save the figure to a specific folder
+save_folder = "../results/figures_for_report"
+plt.savefig(os.path.join(save_folder, "medium_transfomer_training.png"), dpi=300, bbox_inches="tight")
+
 plt.show()
 
 """

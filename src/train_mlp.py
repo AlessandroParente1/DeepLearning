@@ -1,6 +1,7 @@
 import copy
 import time
 from typing import cast
+import os
 
 import torch
 import torch.nn.functional as F
@@ -18,8 +19,10 @@ results = {
     "training_loss": []
 }
 
+device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
 def main():
-    model = MultiLayerPerceptron().to("cuda")
+    model = MultiLayerPerceptron().to(device)
 
     train_data = ProteinDataset(path_to_data="data/train.csv")
     val_data = ProteinDataset(path_to_data="data/val.csv")
@@ -70,7 +73,7 @@ def train_one_epoch(model: nn.Module, data_loader: DataLoader, optimizer: Optimi
     total_pertoken_loss = 0.0
 
     for i, data in enumerate(data_loader):
-        x, x_shifted, y, length = (t.to("cuda") for t in data) # figure out a better way to keep things tied to device
+        x, x_shifted, y, length = (t.to(device) for t in data) # figure out a better way to keep things tied to device
 
         left_padding, right_padding = CONTEXT_SIZE - 1, 0 # we only need size - 1 padding because we start after BOS
         x_padded = F.pad(x, (left_padding, right_padding), value=VOCABULARY["<PAD>"])
@@ -107,7 +110,7 @@ def evaluate(model: nn.Module, data_loader: DataLoader):
     total_eval_token_count = 0
 
     for i, data in enumerate(data_loader):
-            x, x_shifted, y, length = (t.to("cuda") for t in data)
+            x, x_shifted, y, length = (t.to(device) for t in data)
     
             left_padding, right_padding = CONTEXT_SIZE - 1, 0
             x_padded = F.pad(x, (left_padding, right_padding), value=VOCABULARY["<PAD>"])
@@ -133,7 +136,7 @@ if __name__ == "__main__":
 import matplotlib.pyplot as plt
 
 Learning_rate = 0.001
-optimizer = "Adam"
+optimizer = "SGD with momentum"
 batch_size = 32
 
 plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
@@ -148,4 +151,9 @@ plt.plot([], [], " ", label=f"Batch size: {batch_size}")
 
 plt.title("Training and Validation Loss Curves for MLP")
 plt.legend()
+
+# Save the figure to a specific folder
+save_folder = "../results/figures_for_report"
+plt.savefig(os.path.join(save_folder, "mlp_training.png"), dpi=300, bbox_inches="tight")
+
 plt.show()
