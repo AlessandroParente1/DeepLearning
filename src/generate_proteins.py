@@ -30,7 +30,7 @@ def main():
     #For clasifier:
     classifier = Transformer_Classifier().to(device)
     classifier_weights = torch.load(
-        "medium_classifier_weights_1795616789.7217689.pt",
+        "medium_classifier_weights_1796042440.7978084.pt",
         map_location=device,
         weights_only=True
     )
@@ -49,7 +49,7 @@ def main():
 
     df = pd.DataFrame({"sequence": sequences})
     df.to_csv(
-        f"results/sequences/guidance_30_gen_seq_HU_with_classifier.csv",
+        f"results/sequences/guidance_5_gen_seq_HU_with_classifier.csv",
         index=False
     )
 
