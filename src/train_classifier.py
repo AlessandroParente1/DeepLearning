@@ -1,6 +1,7 @@
 import copy
 import time
 import os
+import matplotlib.pyplot as plt
 
 import torch
 from torch import nn
@@ -11,7 +12,7 @@ from protgen.data.make_data import IGNORE_INDEX, VOCABULARY, VOCABULARY_SIZE, Pr
 from protgen.models.clasifier_reuse import Transformer_Classifier
 from protgen.models.transformer import Transformer
 
-path_to_weights = "medium_transformer_weights_for_classifier_1795616108.3221195.pt"
+path_to_weights = "medium_transformer_weights_for_classifier.pt"
 LEARNING_RATE = 0.0005
 device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -111,7 +112,34 @@ def main():
     test_loss = evaluate(model, test_loader)
     print(f"test loss: {test_loss:.4f}")
     #I do not really need the classifier weights for anything or do i?
-    torch.save(model.state_dict(), f"classifier_weights_{time.time()}.pt")
+    torch.save(model.state_dict(), f"classifier_weights.pt")
+
+    #Plotting loss curves
+
+    Learning_rate = LEARNING_RATE
+    optimizer = "AdamW"
+    batch_size = 32
+
+    plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
+    plt.plot(results["Epoch_number"], results["validation_loss"], label="Validation Loss")
+    plt.xlabel("Epoch")
+    plt.ylabel("Loss")
+
+    # hyperparameters as a separate legend entry
+    plt.plot([], [], " ", label=f"Optimizer: {optimizer}")
+    plt.plot([], [], " ", label=f"Learning rate: {Learning_rate}")
+    plt.plot([], [], " ", label=f"Batch size: {batch_size}")
+    plt.plot([], [], " ", label=f"Test Loss: {test_loss:.4f}")
+
+    plt.title("Training and Validation Loss Curves for Clasifier Model")
+    plt.legend()
+
+    # Save the figure to a specific folder
+    save_folder = "results/figures_for_report"
+    plt.savefig(os.path.join(save_folder, "classifier_training.png"), dpi=300, bbox_inches="tight")
+
+    plt.show()
+
     
 
 # https://docs.pytorch.org/tutorials/beginner/introyt/trainingyt.html
@@ -263,31 +291,6 @@ if __name__ == "__main__":
     main()
 
 
-#Plotting loss curves
-import matplotlib.pyplot as plt
-
-Learning_rate = LEARNING_RATE
-optimizer = "AdamW"
-batch_size = 32
-
-plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
-plt.plot(results["Epoch_number"], results["validation_loss"], label="Validation Loss")
-plt.xlabel("Epoch")
-plt.ylabel("Loss")
-
-# hyperparameters as a separate legend entry
-plt.plot([], [], " ", label=f"Optimizer: {optimizer}")
-plt.plot([], [], " ", label=f"Learning rate: {Learning_rate}")
-plt.plot([], [], " ", label=f"Batch size: {batch_size}")
-
-plt.title("Training and Validation Loss Curves for Clasifier Model")
-plt.legend()
-
-# Save the figure to a specific folder
-save_folder = "../results/figures_for_report"
-plt.savefig(os.path.join(save_folder, "classifier_training.png"), dpi=300, bbox_inches="tight")
-
-plt.show()
 
 """
 from transformer 512
