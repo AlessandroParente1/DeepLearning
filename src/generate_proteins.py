@@ -11,7 +11,7 @@ from protgen.models.clasifier_reuse import Transformer_Classifier
 # leave at 1 for neutral
 TEMPERATURE = 1
 TARGET_FAMILY = "HU"
-GUIDANCE_STRENGTH = 3.0
+GUIDANCE_STRENGTH = 4.0
 #AMOUNT OF SEQUENCES TO GENERATE
 NR_OF_SEQUENCES = 256
 
