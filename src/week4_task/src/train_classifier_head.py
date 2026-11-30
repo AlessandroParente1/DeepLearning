@@ -1,15 +1,12 @@
-"""Phase 2: train the noisy family predictor p(y | x_<=i) on top of the frozen transformer.
-
-    uv run python src/train_classifier_head.py --backbone transformer_1dot5one_weights_1794778911.2550974.pt
-
-The transformer is frozen (and kept in eval mode, so dropout is off). For every protein the head is trained at every
-prefix length 0..L+1, so it learns to guess the family from a half-written sequence, not only from a finished one.
-"""
+# Train the family classifier on features from a frozen transformer.
+# The transformer stays frozen while the classifier is trained.
+# the classifier also sees incomplete sequences.
 import argparse
 import copy
 import csv
 import os
 import random
+import numpy
 
 import matplotlib
 
@@ -37,55 +34,66 @@ def set_seed(seed: int):
 
 def load_backbone(path: str):
     saved = torch.load(path, weights_only=True, map_location=DEVICE)
-    # new checkpoints are {"config": ..., "state": ...}; the original big model is a bare state dict
-    config, state = (saved["config"], saved["state"]) if "state" in saved else ({}, saved)
+    # New checkpoints include a config; older ones contain just the weights.
+    config, state = (
+        (saved["config"], saved["state"])
+        if "state" in saved
+        else ({}, saved)
+    )
     backbone = Transformer(**config).to(DEVICE)
     backbone.load_state_dict(state)
-    backbone.eval()  # dropout off, always
+    backbone.eval()
     for parameter in backbone.parameters():
         parameter.requires_grad = False
     return backbone
 
 
 def head_loss_and_logits(backbone, head, batch):
-    x, _, y, length = (t.to(DEVICE) for t in batch)
+    x, _, labels, lengths = (tensor.to(DEVICE) for tensor in batch)
     with torch.no_grad():
         features = backbone.features(x)
-    logits = head(features)  # BATCH x POSITIONS x 3
-    mask = position_mask(length, x.shape[1])
-    targets = y[:, None].expand_as(mask)
+
+    logits = head(features)
+    mask = position_mask(lengths, x.shape[1])
+    targets = labels[:, None].expand_as(mask)
     return logits, targets, mask
 
 
 def train_one_epoch(backbone, head, loader, optimizer):
     head.train()
-    total = 0.0
+    total_loss = 0.0
+
     for batch in loader:
         logits, targets, mask = head_loss_and_logits(backbone, head, batch)
-        loss = F.cross_entropy(logits[mask], targets[mask])  # mean over every (protein, prefix) pair
+        loss = F.cross_entropy(logits[mask], targets[mask])
         optimizer.zero_grad()
         loss.backward()
         optimizer.step()
-        total += loss.item()
-    return total / len(loader)
+        total_loss += loss.item()
+
+    return total_loss / len(loader)
 
 
 @torch.no_grad()
 def evaluate(backbone, head, loader):
-    """Returns the mean loss over all prefixes and the per-prefix-length statistics."""
+    """Return average loss, accuracy, and statistics for each prefix position."""
     head.eval()
     max_positions = 129
     correct = torch.zeros(max_positions)
     count = torch.zeros(max_positions)
     nll = torch.zeros(max_positions)
+
     for batch in loader:
         logits, targets, mask = head_loss_and_logits(backbone, head, batch)
-        token_nll = F.cross_entropy(logits.permute(0, 2, 1), targets, reduction="none")  # BATCH x POSITIONS
-        hit = (logits.argmax(-1) == targets).float()
-        T = mask.shape[1]
-        correct[:T] += (hit * mask).sum(0).cpu()
-        nll[:T] += (token_nll * mask).sum(0).cpu()
-        count[:T] += mask.sum(0).cpu()
+        token_nll = F.cross_entropy(
+            logits.permute(0, 2, 1), targets, reduction="none"
+        )
+        hits = (logits.argmax(-1) == targets).float()
+        sequence_length = mask.shape[1]
+        correct[:sequence_length] += (hits * mask).sum(0).cpu()
+        nll[:sequence_length] += (token_nll * mask).sum(0).cpu()
+        count[:sequence_length] += mask.sum(0).cpu()
+
     overall_loss = (nll.sum() / count.sum()).item()
     overall_accuracy = (correct.sum() / count.sum()).item()
     per_position = {"correct": correct, "count": count, "nll": nll}
@@ -94,37 +102,49 @@ def evaluate(backbone, head, loader):
 
 @torch.no_grad()
 def complete_sequence_accuracy(backbone, head, loader):
-    """Accuracy at the last position (the <EOS> has been fed in): the ordinary 'classify a finished protein' task."""
+    """Return accuracy and a confusion matrix for completed proteins."""
     head.eval()
-    right, total = 0, 0
-    per_family = torch.zeros(len(FAMILIES), len(FAMILIES), dtype=torch.long)
+    correct = 0
+    total = 0
+    confusion = torch.zeros(len(FAMILIES), len(FAMILIES), dtype=torch.long)
+
     for batch in loader:
-        x, _, y, length = (t.to(DEVICE) for t in batch)
+        x, _, labels, lengths = (tensor.to(DEVICE) for tensor in batch)
         features = backbone.features(x)
-        last = features[torch.arange(len(x)), length + 1]
-        prediction = head(last).argmax(-1)
-        right += (prediction == y).sum().item()
-        total += len(y)
-        for true, pred in zip(y.tolist(), prediction.tolist()):
-            per_family[true, pred] += 1
-    return right / total, per_family
+        last_features = features[torch.arange(len(x)), lengths + 1]
+        predictions = head(last_features).argmax(-1)
+        correct += (predictions == labels).sum().item()
+        total += len(labels)
+
+        for true_label, predicted_label in zip(
+            labels.tolist(), predictions.tolist()
+        ):
+            confusion[true_label, predicted_label] += 1
+
+    return correct / total, confusion
 
 
 def save_curve(per_position, path_csv, path_png, title):
     positions = torch.arange(len(per_position["count"]))
-    keep = per_position["count"] > 50  # skip positions only a handful of proteins reach
+    keep = per_position["count"] > 50
     rows = []
-    for p in positions[keep].tolist():
-        n = per_position["count"][p].item()
-        rows.append((p, int(n), per_position["correct"][p].item() / n, per_position["nll"][p].item() / n))
-    with open(path_csv, "w", newline="") as f:
-        writer = csv.writer(f)
+
+    for position in positions[keep].tolist():
+        n = per_position["count"][position].item()
+        accuracy = per_position["correct"][position].item() / n
+        mean_nll = per_position["nll"][position].item() / n
+        rows.append((position, int(n), accuracy, mean_nll))
+
+    with open(path_csv, "w", newline="") as csv_file:
+        writer = csv.writer(csv_file)
         writer.writerow(["prefix_length", "n", "accuracy", "nll"])
         writer.writerows(rows)
 
     fig, ax = plt.subplots(figsize=(5, 3.2))
-    ax.plot([r[0] for r in rows], [r[2] for r in rows], lw=1.5)
-    ax.axhline(1 / len(FAMILIES), color="gray", ls="--", lw=1, label="chance (1/3)")
+    ax.plot([row[0] for row in rows], [row[2] for row in rows], lw=1.5)
+    ax.axhline(
+        1 / len(FAMILIES), color="gray", ls="--", lw=1, label="chance (1/3)"
+    )
     ax.set_xlabel("number of residues seen")
     ax.set_ylabel("family accuracy")
     ax.set_title(title)
@@ -138,7 +158,10 @@ def save_curve(per_position, path_csv, path_png, title):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--backbone", default="transformer_1dot5one_weights_1794778911.2550974.pt")
+    parser.add_argument(
+        "--backbone",
+        default="transformer_1dot5one_weights_1794778911.2550974.pt",
+    )
     parser.add_argument("--out", default="checkpoints/family_head.pt")
     parser.add_argument("--results", default="results/classifier")
     parser.add_argument("--batch-size", type=int, default=64)
@@ -149,27 +172,48 @@ def main():
     args = parser.parse_args()
 
     set_seed(args.seed)
-    os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    checkpoint_dir = os.path.dirname(args.out)
+    if checkpoint_dir:
+        os.makedirs(checkpoint_dir, exist_ok=True)
     os.makedirs(args.results, exist_ok=True)
 
     backbone = load_backbone(args.backbone)
     head = FamilyHead(backbone.config["d_model"]).to(DEVICE)
-    print(f"head parameters: {sum(p.numel() for p in head.parameters()):,}  (backbone frozen)")
+    parameter_count = sum(parameter.numel() for parameter in head.parameters())
+    print(f"head parameters: {parameter_count:,} (backbone frozen)")
 
-    train_loader = DataLoader(ProteinDataset("data/train.csv"), batch_size=args.batch_size, shuffle=True)
-    val_loader = DataLoader(ProteinDataset("data/val.csv"), batch_size=args.batch_size)
-    test_loader = DataLoader(ProteinDataset("data/test.csv"), batch_size=args.batch_size)
+    train_loader = DataLoader(
+        ProteinDataset("data/train.csv"),
+        batch_size=args.batch_size,
+        shuffle=True,
+    )
+    val_loader = DataLoader(
+        ProteinDataset("data/val.csv"), batch_size=args.batch_size
+    )
+    test_loader = DataLoader(
+        ProteinDataset("data/test.csv"), batch_size=args.batch_size
+    )
 
     optimizer = torch.optim.Adam(head.parameters(), lr=args.lr)
-    best_loss, best_state, bad_epochs = float("inf"), None, 0
+    best_loss = float("inf")
+    best_state = None
+    bad_epochs = 0
     history = []
+
     for epoch in range(args.max_epochs):
         train_loss = train_one_epoch(backbone, head, train_loader, optimizer)
-        val_loss, val_acc, _ = evaluate(backbone, head, val_loader)
-        history.append((epoch + 1, train_loss, val_loss, val_acc))
-        print(f"epoch {epoch + 1}: train loss {train_loss:.4f}  val loss {val_loss:.4f}  val acc (all prefixes) {val_acc:.4f}")
+        val_loss, val_accuracy, _ = evaluate(backbone, head, val_loader)
+        history.append((epoch + 1, train_loss, val_loss, val_accuracy))
+        print(
+            f"epoch {epoch + 1}: train loss {train_loss:.4f}  "
+            f"val loss {val_loss:.4f}  "
+            f"val acc (all prefixes) {val_accuracy:.4f}"
+        )
+
         if val_loss < best_loss:
-            best_loss, best_state, bad_epochs = val_loss, copy.deepcopy(head.state_dict()), 0
+            best_loss = val_loss
+            best_state = copy.deepcopy(head.state_dict())
+            bad_epochs = 0
         else:
             bad_epochs += 1
             if bad_epochs > args.patience:
@@ -177,27 +221,54 @@ def main():
                 break
 
     head.load_state_dict(best_state)
-    torch.save({"head": best_state, "backbone": args.backbone, "seed": args.seed}, args.out)
+    torch.save(
+        {"head": best_state, "backbone": args.backbone, "seed": args.seed},
+        args.out,
+    )
 
-    with open(os.path.join(args.results, "head_training_history.csv"), "w", newline="") as f:
-        writer = csv.writer(f)
+    history_path = os.path.join(args.results, "head_training_history.csv")
+    with open(history_path, "w", newline="") as csv_file:
+        writer = csv.writer(csv_file)
         writer.writerow(["epoch", "train_loss", "val_loss", "val_acc_all_prefixes"])
         writer.writerows(history)
 
-    # validation curve for model selection, test numbers once at the end
+    # Use validation results for selection and report test results at the end.
     for name, loader in (("val", val_loader), ("test", test_loader)):
-        loss, acc, per_position = evaluate(backbone, head, loader)
-        complete_acc, confusion = complete_sequence_accuracy(backbone, head, loader)
-        rows = save_curve(per_position, os.path.join(args.results, f"accuracy_by_prefix_{name}.csv"),
-                          os.path.join(args.results, f"accuracy_by_prefix_{name}.png"),
-                          f"Noisy predictor, {name} set")
-        print(f"\n[{name}] loss over all prefixes {loss:.4f}, accuracy over all prefixes {acc:.4f}, "
-              f"accuracy on complete proteins {complete_acc:.4f}")
-        print(f"[{name}] confusion (rows = true {FAMILIES}, columns = predicted):\n{confusion.numpy()}")
-        by_prefix = {r[0]: r[2] for r in rows}
-        print(f"[{name}] accuracy by number of residues seen: "
-              + ", ".join(f"{p}: {by_prefix[p]:.3f}" for p in PREFIXES_TO_REPORT if p in by_prefix))
+        loss, accuracy, per_position = evaluate(backbone, head, loader)
+        complete_accuracy, confusion = complete_sequence_accuracy(
+            backbone, head, loader
+        )
+        csv_path = os.path.join(
+            args.results, f"accuracy_by_prefix_{name}.csv"
+        )
+        png_path = os.path.join(
+            args.results, f"accuracy_by_prefix_{name}.png"
+        )
+        rows = save_curve(
+            per_position,
+            csv_path,
+            png_path,
+            f"Noisy predictor, {name} set",
+        )
+
+        print(
+            f"\n[{name}] loss over all prefixes {loss:.4f}, "
+            f"accuracy over all prefixes {accuracy:.4f}, "
+            f"accuracy on complete proteins {complete_accuracy:.4f}"
+        )
+        print(
+            f"[{name}] confusion (rows = true {FAMILIES}, "
+            f"columns = predicted):\n{confusion.numpy()}"
+        )
+        accuracy_by_prefix = {row[0]: row[2] for row in rows}
+        reported = ", ".join(
+            f"{position}: {accuracy_by_prefix[position]:.3f}"
+            for position in PREFIXES_TO_REPORT
+            if position in accuracy_by_prefix
+        )
+        print(f"[{name}] accuracy by number of residues seen: {reported}")
 
 
 if __name__ == "__main__":
     main()
+
