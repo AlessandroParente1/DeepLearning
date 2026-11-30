@@ -1,12 +1,7 @@
-"""Family membership of guided samples, measured WITHOUT the head that guided them.
+# we check sample families using their nearest training sequence.
+# The nearest training sequence gives an independent check of the family head used for guidance
+# and is a good way to validate the results istead of only trusting the classifier.
 
-    uv run python eval/family_check.py --samples results/sequences/guided_HU.csv
-
-Each sample is given the family of its nearest training protein (alignment identity, the same NearestFinder eval.py
-uses). That judge shares nothing with the guiding head, so it is a fairer check than "the head says HU".
-It is still a proxy: a sample that is far from every training protein gets an unreliable label, which is why the
-median nearest identity is reported next to it.
-"""
 import argparse
 
 import pandas as pd
@@ -14,9 +9,15 @@ import pandas as pd
 from protgen.metrics.sequences import NearestFinder, is_valid
 
 
+def first_present(table, *names):
+    """Return the first column name that exists (the two generation scripts differ)."""
+    return next(name for name in names if name in table)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--samples", required=True, help="CSV with sequence, target, setting columns")
+    parser.add_argument("--samples", required=True,
+                        help="CSV with sequence, target and setting columns")
     parser.add_argument("--reference", default="data/train.csv")
     parser.add_argument("--out", default=None)
     args = parser.parse_args()
@@ -25,6 +26,7 @@ def main():
     reference = pd.read_csv(args.reference)
     finder = NearestFinder(reference["sequence"].tolist())
 
+    # Family and identity of each sample's nearest training sequence (none if invalid).
     families, identities = [], []
     for sequence in samples["sequence"]:
         if is_valid(sequence):
@@ -34,13 +36,13 @@ def main():
         else:
             families.append(None)
             identities.append(float("nan"))
+
     samples["neighbour_family"] = families
     samples["nearest_identity"] = identities
     samples["neighbour_is_target"] = samples["neighbour_family"] == samples["target"]
 
-    # classifier guidance writes gamma + predicted_by_guiding_head; classifier-free guidance writes w + predicted_by_judge
-    strength = "w" if "w" in samples else "gamma"
-    verdict = "predicted_by_judge" if "predicted_by_judge" in samples else "predicted_by_guiding_head"
+    strength = first_present(samples, "w", "gamma")
+    verdict = first_present(samples, "predicted_by_judge", "predicted_by_guiding_head")
 
     summary = samples.groupby("setting", sort=False).agg(
         strength=(strength, "first"),
@@ -52,9 +54,10 @@ def main():
         unique=("sequence", lambda s: s.nunique() / len(s)),
     )
     print(summary.round(3).to_string())
-    out = args.out or args.samples.replace(".csv", "_family_check.csv")
+
+    out = args.out or args.samples.removesuffix(".csv") + "_family_check.csv"
     summary.to_csv(out)
-    samples.to_csv(out.replace(".csv", "_per_sample.csv"), index=False)
+    samples.to_csv(out.removesuffix(".csv") + "_per_sample.csv", index=False)
     print(f"wrote {out}")
 
 
