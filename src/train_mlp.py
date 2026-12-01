@@ -63,14 +63,14 @@ def main():
     model.load_state_dict(best_model_state_dict)
     test_loss = evaluate(model, test_loader)
     print(f"test loss: {test_loss:.4f}")
-    torch.save(model.state_dict(), f"mlp{time.time()}.pt")
+    torch.save(model.state_dict(), f"mlp_3_weights_just_context_size_changed.pt")
 
 
     #Plotting loss curves
 
     Learning_rate = 0.001
     optimizer = "SGD with momentum"
-    batch_size = 32
+    batch_size = 16
 
     plt.plot(results["Epoch_number"], results["training_loss"], label="Training Loss")
     plt.plot(results["Epoch_number"], results["validation_loss"], label="Validation Loss")
@@ -88,7 +88,7 @@ def main():
 
     # Save the figure to a specific folder
     save_folder = "results/figures_for_report"
-    plt.savefig(os.path.join(save_folder, "mlp_training.png"), dpi=300, bbox_inches="tight")
+    plt.savefig(os.path.join(save_folder, "mlp_3_just_context_size_changed.png"), dpi=300, bbox_inches="tight")
 
     plt.show()
     
