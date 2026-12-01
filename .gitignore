@@ -231,7 +231,7 @@ results/*
 !results/sequences/
 results/sequences/*
 !results/sequences/*.csv
-!results/figures_for_report/*
+!results/figures_for_report
 
 # Job logs, but hpc/logs/ itself is kept: LSF opens a job's .out/.err before the script runs, so a
 # missing directory fails the job rather than being created by it, and it has to survive a clone.
