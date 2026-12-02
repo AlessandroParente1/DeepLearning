@@ -23,14 +23,14 @@ def main():
 
 
     model = Transformer().to(device)
-    weights = torch.load("medium_transformer_weights_for_classifier_1795616108.3221195.pt", map_location = device, weights_only=True)
+    weights = torch.load("medium_transformer_weights_for_classifier.pt", map_location = device, weights_only=True)
     model.load_state_dict(weights)
     model.eval()
 
     #For clasifier:
     classifier = Transformer_Classifier().to(device)
     classifier_weights = torch.load(
-        "medium_classifier_weights_1796042440.7978084.pt",
+        "medium_classifier_weights.pt",
         map_location=device,
         weights_only=True
     )
