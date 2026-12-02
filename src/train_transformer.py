@@ -33,7 +33,7 @@ def main():
 
     BATCH_SIZE = 32
     MAX_EPOCHS = 1000
-    PATIENCE = 10
+    PATIENCE = 5
     train_loader = DataLoader(train_data, batch_size=BATCH_SIZE, shuffle=True)
     val_loader = DataLoader(val_data, batch_size=BATCH_SIZE, shuffle=False)
     test_loader = DataLoader(test_data, batch_size=BATCH_SIZE, shuffle=False)
