@@ -6,7 +6,7 @@ import pandas as pd
 from protgen.data.make_data import AMINO_ACIDS, MAX_DATA_LENGTH, VOCABULARY, VOCABULARY_SIZE
 from protgen.models.mlp import CONTEXT_SIZE, MultiLayerPerceptron
 from protgen.models.transformer import Transformer
-from protgen.models.clasifier_reuse import Transformer_Classifier
+from protgen.models.classifier import Transformer_Classifier
 
 # leave at 1 for neutral
 TEMPERATURE = 1

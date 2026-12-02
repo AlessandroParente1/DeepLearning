@@ -9,7 +9,7 @@ from torch.optim import Optimizer
 from torch.utils.data import DataLoader
 from protgen.data.make_data import IGNORE_INDEX, VOCABULARY, VOCABULARY_SIZE, ProteinDataset
 
-from protgen.models.clasifier_reuse import Transformer_Classifier
+from protgen.models.classifier import Transformer_Classifier
 from protgen.models.transformer import Transformer
 
 path_to_weights = "medium_transformer_weights_for_classifier.pt"
